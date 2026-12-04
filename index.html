@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocuScan OCR Categorizer</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=4">
+</head>
+<body>
+    <!-- AMBIENT BACKGROUND ORBS -->
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+
+    <!-- TOP DARK GLASS NAVIGATION MENU BAR (NO NUMBERS) -->
+    <nav class="navbar glass-surface">
+        <div class="nav-brand">DocumentScan</div>
+        <ul class="nav-menu" id="navMenu">
+            <li><button class="nav-tab active" data-tab="tab-scan">Scan &amp; Crop</button></li>
+            <li><button class="nav-tab" data-tab="tab-categorize">Categorize &amp; Edit</button></li>
+            <li><button class="nav-tab" data-tab="tab-compare">Raw OCR &amp; Compare</button></li>
+            <li><button class="nav-tab" data-tab="tab-history">Scan History <span id="historyCount" class="pill">0</span></button></li>
+            <li><button class="nav-tab" data-tab="tab-export">Export &amp; Share</button></li>
+        </ul>
+    </nav>
+
+    <main class="container">
+        <!-- TAB: SCAN & CROP -->
+        <section id="tab-scan" class="tab-content active">
+            <div class="panel glass-surface">
+                <div class="panel-header">
+                    <h2>Capture, Auto-Crop &amp; Enhance Document</h2>
+                    <span id="cropStatus" class="badge">Awaiting Image</span>
+                </div>
+                <p class="hint">Upload a wide-angle photo containing a document and background objects. We isolate and deskew the page automatically.</p>
+
+                <div class="toolbar">
+                    <input type="file" id="imageInput" accept="image/*" capture="environment">
+                    <label for="imageInput" class="btn glass-btn-primary">Upload / Take Photo</label>
+
+                    <div id="cropControls" class="tool-group" style="display:none;">
+                        <button id="toggleManualCropBtn" class="btn glass-btn">Manual Crop</button>
+                        <button id="rotateRightBtn" class="btn glass-btn">Rotate 90°</button>
+                        <button id="scanFilterBtn" class="btn glass-btn">B&amp;W Scan Filter</button>
+                        <button id="resetOriginalBtn" class="btn glass-btn">Reset Auto-Crop</button>
+                    </div>
+                </div>
+
+                <div class="image-stage">
+                    <p id="emptyStageText" class="placeholder-text">No document loaded yet. Click "Upload / Take Photo" above.</p>
+                    <img id="previewImage" src="" alt="Document preview">
+                </div>
+
+                <div class="footer-actions">
+                    <button id="goToCategorizeBtn" class="btn glass-btn-primary" disabled>Configure Headings &amp; Extract</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: CATEGORIZE & EDIT -->
+        <section id="tab-categorize" class="tab-content">
+            <div class="grid-two">
+                <!-- Left: Headings & Presets -->
+                <div class="panel glass-surface">
+                    <h2>Topic Headings Configuration</h2>
+                    <label class="field-label">Quick Document Presets:</label>
+                    <select id="presetSelect" class="select-input glass-input">
+                        <option value="general">General Document (Title, Dates, Body, Notes)</option>
+                        <option value="invoice">Invoice / Receipt (Vendor, Date, Line Items, Total Tax &amp; Amount)</option>
+                        <option value="resume">Resume / CV (Contact Info, Summary, Experience, Skills, Education)</option>
+                        <option value="contract">Contract / Legal (Parties Involved, Effective Date, Key Clauses, Signatures)</option>
+                        <option value="notes">Meeting / Study Notes (Topic, Date, Key Takeaways, Action Items)</option>
+                    </select>
+
+                    <label class="field-label" style="margin-top:16px;">Custom Topic Headings:</label>
+                    <div class="heading-input-row">
+                        <input type="text" id="newHeadingInput" class="glass-input" placeholder="Add custom heading...">
+                        <button id="addHeadingBtn" class="btn glass-btn">+ Add</button>
+                    </div>
+                    <div id="headingsList" class="tags-container"></div>
+
+                    <button id="extractBtn" class="btn glass-btn-primary full-width" disabled>Run OCR &amp; Categorize</button>
+                </div>
+
+                <!-- Right: Editable Output -->
+                <div class="panel glass-surface">
+                    <div class="panel-header">
+                        <h2>Editable Categorized Content</h2>
+                        <button id="saveHistoryBtn" class="btn glass-btn" style="display:none;">Save to History</button>
+                    </div>
+                    <div id="loader" class="loader" style="display:none;">Extracting text and categorizing into headings...</div>
+                    <div id="categorizedResults" class="results-container">
+                        <p class="placeholder-text">Click "Run OCR &amp; Categorize" to populate editable sections here.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: RAW OCR & COMPARE -->
+        <section id="tab-compare" class="tab-content">
+            <div class="panel glass-surface">
+                <div class="panel-header">
+                    <h2>Side-by-Side Document Proofreading</h2>
+                    <span id="ocrStats" class="badge">0 Words | 0 Characters</span>
+                </div>
+                <p class="hint">Verify OCR accuracy against the cropped document image and edit raw text directly.</p>
+                <div class="grid-two">
+                    <div class="compare-box">
+                        <h3>Cropped Document Image</h3>
+                        <div class="compare-img-wrap">
+                            <img id="compareImage" src="" alt="Cropped document comparison">
+                        </div>
+                    </div>
+                    <div class="compare-box">
+                        <h3>Extracted Raw Text (Editable)</h3>
+                        <textarea id="rawTextOutput" class="full-textarea glass-input" placeholder="Raw OCR output will appear here..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: SCAN HISTORY -->
+        <section id="tab-history" class="tab-content">
+            <div class="panel glass-surface">
+                <div class="panel-header">
+                    <h2>Saved Scan History</h2>
+                    <button id="clearHistoryBtn" class="btn glass-btn-danger">Clear All History</button>
+                </div>
+                <p class="hint">Previously scanned documents stored locally in your browser. Click any record to reload and edit.</p>
+                <div id="historyList" class="history-grid">
+                    <p class="placeholder-text">No saved scans yet.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: EXPORT & SHARE -->
+        <section id="tab-export" class="tab-content">
+            <div class="panel glass-surface">
+                <h2>Export &amp; Share Structured Document</h2>
+                <p class="hint">Download your edited topic headings in your preferred format or copy to clipboard.</p>
+
+                <div class="export-cards">
+                    <div class="export-card glass-card">
+                        <h3>Plain Text (.txt)</h3>
+                        <p>Clean formatted headings and paragraphs ready for Notepad or Word.</p>
+                        <button class="btn glass-btn-primary" onclick="exportDocument('txt')">Download TXT</button>
+                    </div>
+                    <div class="export-card glass-card">
+                        <h3>Structured JSON (.json)</h3>
+                        <p>Key-value pairs mapped by heading for APIs and databases.</p>
+                        <button class="btn glass-btn-primary" onclick="exportDocument('json')">Download JSON</button>
+                    </div>
+                    <div class="export-card glass-card">
+                        <h3>Spreadsheet (.csv)</h3>
+                        <p>Two-column table compatible with Microsoft Excel and Google Sheets.</p>
+                        <button class="btn glass-btn-primary" onclick="exportDocument('csv')">Download CSV</button>
+                    </div>
+                    <div class="export-card glass-card">
+                        <h3>Copy to Clipboard</h3>
+                        <p>Copy all edited headings and text immediately to paste anywhere.</p>
+                        <button id="copyAllBtn" class="btn glass-btn">Copy All Text</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+    <script src="{{ url_for('static', filename='script.js') }}?v=4"></script>
+</body>
+</html>
